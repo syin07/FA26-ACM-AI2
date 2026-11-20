@@ -1,0 +1,22 @@
+# Downloaded and generated data (recreate with download_data.py + tokenize_tennis.py)
+data/
+
+# Trained models (recreate with tennis_transformer.py)
+checkpoints/
+*.pt
+
+# Python environment and caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# OS and editor files
+.DS_Store
+.obsidian/
+.vscode/
+.idea/
+
+# Secrets, in case any are ever added
+.env
+*.key
