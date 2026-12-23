@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rally Builder tests</title>
+  <style>body { font: 16px/1.6 system-ui, sans-serif; margin: 32px; } .pass { color: #12753c; } .fail { color: #c02020; font-weight: 600; }</style>
+</head>
+<body>
+  <h1>Rally Builder tests</h1>
+  <p>Open this after running <code>export_web.py</code>. It checks that the browser's transformer still agrees with PyTorch.</p>
+  <h2 id="summary">Running…</h2>
+  <ol id="results"></ol>
+  <script type="module">
+    import { Transformer } from "./transformer.js";
+    import { Simulator, seeded } from "./simulate.js";
+    import { findPlayers } from "./search.js";
+    import { parseShot, describe, pointState, modelTokens, DEFAULT_SETTING } from "./shots.js";
+
+    let failed = 0;
+    const check = (name, ok, detail = "") => {
+      if (!ok) failed++;
+      const li = document.createElement("li");
+      li.className = ok ? "pass" : "fail";
+      li.textContent = `${ok ? "Pass" : "FAIL"}: ${name}${detail ? ` (${detail})` : ""}`;
+      document.getElementById("results").append(li);
+    };
+
+    try {
+      // The rules of a point
+      const ends = (shots) => pointState(shots).winner;
+      check("An ace wins it for the server", ends(["6*"]) === "server");
+      check("A double fault wins it for the receiver", ends(["4n", "6d"]) === "receiver");
+      check("One fault leads to a second serve", pointState(["4n"]).phase === "second serve");
+      check("The receiver's miss wins it for the server", ends(["5", "b1w#"]) === "server");
+      check("A winner on shot 5 belongs to the server", ends(["4", "f27", "f+3", "m2", "o1*"]) === "server");
+      check("The same point after a fault has the same winner", ends(["4x", "4", "f27", "f+3", "m2", "o1*"]) === "server");
+      check("<2nd> goes in after a missed first serve", modelTokens(DEFAULT_SETTING, ["4x", "4"]).join(" ") === "<men> <hard> <deuce> <righty> <righty> <pt> 4x <2nd> 4");
+      check("Shot codes are read correctly", describe("f3d@") === "Forehand to the backhand side, missed long", describe("f3d@"));
+      check("Directions flip against a left-hander", describe("f3", true) === "Forehand to the forehand side", describe("f3", true));
+      check("Special tokens are not shots", parseShot("<pad>") === null);
+
+      // The model
+      const get = (path) => fetch(path, { cache: "no-cache" });
+      const info = await (await get("model/model.json")).json();
+      const model = new Transformer(info, new Float32Array(await (await get("model/weights.bin")).arrayBuffer()));
+      const sim = new Simulator(model);
+      for (const { prompt, logits } of await (await get("model/checks.json")).json()) {
+        const mine = model.read(prompt.map((t) => sim.ids.get(t)));
+        const gap = Math.max(...logits.map((z, i) => Math.abs(z - mine[i])));
+        check(`Matches PyTorch after ${prompt.length} token${prompt.length > 1 ? "s" : ""}`, gap < 1e-3, `largest difference ${gap.toExponential(1)}`);
+      }
+      check("Every player is in the vocabulary", info.players.every((x) => sim.ids.has("player:" + x.name)), `${info.players.length} players`);
+
+      // The search bar
+      const first = (text) => findPlayers(info.players, text)[0]?.name;
+      for (const [text, name] of [["fed", "Roger Federer"], ["MUCHOVÁ", "Karolina Muchova"], ["auger-aliassime", "Felix Auger Aliassime"], ["o'connell", "Christopher Oconnell"],
+        ["zheng qinwen", "Qinwen Zheng"], ["del potro", "Juan Martin Del Potro"], ["deminaur", "Alex De Minaur"], ["li", "Na Li"], ["williams", "Serena Williams"]]) {
+        check(`Searching "${text}" finds ${name} first`, first(text) === name, first(text));
+      }
+      check("Every player can be found by their full name", info.players.every((x) => first(x.name) === x.name));
+      check("An unknown or empty name finds nobody", !findPlayers(info.players, "zzz").length && !findPlayers(info.players, " - ").length);
+
+      const p = sim.next(DEFAULT_SETTING, ["4", "f27"]);
+      check("Next-shot probabilities add up to 100%", Math.abs(p.reduce((a, b) => a + b, 0) - 1) < 1e-4);
+      check("The same rally always gets the same win chance",
+        sim.playOut(DEFAULT_SETTING, ["4"], 100, seeded(1)) === sim.playOut(DEFAULT_SETTING, ["4"], 100, seeded(1)));
+      const wins = sim.playOut(DEFAULT_SETTING, [], 1000, seeded(1)) / 1000;
+      check("The server wins between 58% and 70% of points", wins > 0.58 && wins < 0.7, `${Math.round(wins * 100)}%, real matches 64%`);
+    } catch (err) {
+      check("Everything ran", false, err.message);
+    }
+    document.getElementById("summary").textContent = failed ? `${failed} failed` : "All passed";
+  </script>
+</body>
+</html>

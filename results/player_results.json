@@ -1,0 +1,74 @@
+{
+  "args": {
+    "steps": 2500,
+    "eval_every": 250,
+    "batch_size": 1024,
+    "dim": 128,
+    "layers": 4,
+    "heads": 4,
+    "lr": 0.002,
+    "name_dropout": 0.1,
+    "device": "auto",
+    "ckpt": "checkpoints/player_transformer.pt",
+    "skip_train": false,
+    "seed": 0
+  },
+  "test_loss": {
+    "told everything": 2.8631,
+    "names hidden": 2.8712,
+    "told the wrong surface": 2.8875,
+    "told the wrong side": 3.482
+  },
+  "history": [
+    [
+      250,
+      2.948,
+      3.0047
+    ],
+    [
+      500,
+      2.895,
+      2.9286
+    ],
+    [
+      750,
+      2.815,
+      2.9046
+    ],
+    [
+      1000,
+      2.812,
+      2.8854
+    ],
+    [
+      1250,
+      2.791,
+      2.871
+    ],
+    [
+      1500,
+      2.761,
+      2.8706
+    ],
+    [
+      1750,
+      2.773,
+      2.8605
+    ],
+    [
+      2000,
+      2.738,
+      2.856
+    ],
+    [
+      2250,
+      2.777,
+      2.8541
+    ],
+    [
+      2500,
+      2.73,
+      2.8507
+    ]
+  ]
+}
